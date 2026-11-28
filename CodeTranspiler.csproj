@@ -12,9 +12,12 @@
     <PackageReference Include="Antlr4.Runtime.Standard" Version="4.13.1" />
     <PackageReference Include="Antlr4BuildTasks" Version="12.8.0" />
   </ItemGroup>
-<ItemGroup>
-  <Antlr4 Include="Parsers\CS.g4">
-    <Package>CodeTranspiler.Parsers</Package>
-  </Antlr4>
+
+ <ItemGroup>
+  <Antlr4 Include="Grammars\Python\*.g4" Package="Transpiler.Grammars.Python" Visitor="true" Listener="false" />
+  <Antlr4 Include="Grammars\Java\*.g4"   Package="Transpiler.Grammars.Java"   Visitor="true" Listener="false" />
+  <Antlr4 Include="Grammars\Cpp\*.g4"    Package="Transpiler.Grammars.Cpp"    Visitor="true" Listener="false" />
+  <Antlr4 Include="Grammars\Rust\*.g4"   Package="Transpiler.Grammars.Rust"   Visitor="true" Listener="false" />
 </ItemGroup>
+
 </Project>
