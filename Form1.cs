@@ -111,7 +111,7 @@ public partial class Form1 : Form
     // ---------- Обробники подій ----------
     private void OnParseClick(object? sender, EventArgs e)
     {
-        string result = ParserRunner.Parse(_input.Text);
+        string result = ParserRunner.Parse(_input.Text, Lang.Python);
 
         _output.Text = result.Replace("\r\n", "\n").Replace("\n", "\r\n");
 

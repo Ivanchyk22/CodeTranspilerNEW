@@ -14,7 +14,7 @@ public static class ParserRunner
         var input = new AntlrInputStream(code);
         IParseTree tree;
         Parser parser;
-
+        string?astText = null;
         switch (lang)
         {
             case Lang.Java:
@@ -36,8 +36,12 @@ public static class ParserRunner
                 var lx = new Transpiler.Grammars.Python.Python3Lexer(input);
                 var p = new Transpiler.Grammars.Python.Python3Parser(new CommonTokenStream(lx));
                 Hook(lx, p, errors);
-                tree = p.file_input(); parser = p; break;
-            }
+                tree = p.file_input(); parser = p;
+
+                var ast = new CodeTranspiler.AST.PythonAstBuilder().Build(tree);
+                astText = CodeTranspiler.AST.AstPrinter.Dump(ast);
+                break;
+        }
             default:
             {
                 var lx = new Transpiler.Grammars.Rust.RustLexer(input);
@@ -47,7 +51,7 @@ public static class ParserRunner
             }
         }
 
-        var sb = new StringBuilder(tree.ToStringTree(parser));
+        var sb = new StringBuilder(astText ?? tree.ToStringTree(parser));
         if (errors.Count > 0)
         {
             sb.AppendLine().AppendLine().AppendLine("Errors:");
