@@ -4,6 +4,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+#nullable disable
 namespace Transpiler.Grammars.Python;
 public abstract class Python3LexerBase : Lexer {
     // A queue where extra tokens are pushed on (see the NEWLINE lexer rule).
