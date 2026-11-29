@@ -1,50 +1,81 @@
 using Antlr4.Runtime;
+using Antlr4.Runtime.Tree;
 using System.Text;
-using Transpiler.Grammars.Java;
 
 namespace CodeTranspiler;
 
+public enum Lang { Java, Cpp, Python, Rust }
+
 public static class ParserRunner
 {
-    public static string Parse(string code)
+    public static string Parse(string code, Lang lang = Lang.Java)
     {
-        var sb = new StringBuilder();
         var errors = new List<string>();
+        var input = new AntlrInputStream(code);
+        IParseTree tree;
+        Parser parser;
 
-        var lexer = new Java20Lexer(new AntlrInputStream(code));
-        var parser = new Java20Parser(new CommonTokenStream(lexer));
+        switch (lang)
+        {
+            case Lang.Java:
+            {
+                var lx = new Transpiler.Grammars.Java.Java20Lexer(input);
+                var p = new Transpiler.Grammars.Java.Java20Parser(new CommonTokenStream(lx));
+                Hook(lx, p, errors);
+                tree = p.compilationUnit(); parser = p; break;
+            }
+            case Lang.Cpp:
+            {
+                var lx = new Transpiler.Grammars.Cpp.CPP14Lexer(input);
+                var p = new Transpiler.Grammars.Cpp.CPP14Parser(new CommonTokenStream(lx));
+                Hook(lx, p, errors);
+                tree = p.translationUnit(); parser = p; break;
+            }
+            case Lang.Python:
+            {
+                var lx = new Transpiler.Grammars.Python.Python3Lexer(input);
+                var p = new Transpiler.Grammars.Python.Python3Parser(new CommonTokenStream(lx));
+                Hook(lx, p, errors);
+                tree = p.file_input(); parser = p; break;
+            }
+            default:
+            {
+                var lx = new Transpiler.Grammars.Rust.RustLexer(input);
+                var p = new Transpiler.Grammars.Rust.RustParser(new CommonTokenStream(lx));
+                Hook(lx, p, errors);
+                tree = p.crate(); parser = p; break;
+            }
+        }
 
-        lexer.RemoveErrorListeners();
-        parser.RemoveErrorListeners();
-        var listener = new ErrorCollector(errors);
-        lexer.AddErrorListener(listener);
-        parser.AddErrorListener(listener);
-
-        var tree = parser.compilationUnit();   // стартове правило граматики
-        sb.AppendLine(tree.ToStringTree(parser));
-
+        var sb = new StringBuilder(tree.ToStringTree(parser));
         if (errors.Count > 0)
         {
-            sb.AppendLine();
-            sb.AppendLine("Errors:");
+            sb.AppendLine().AppendLine().AppendLine("Errors:");
             errors.ForEach(e => sb.AppendLine(e));
         }
         return sb.ToString();
     }
 
-    private class ErrorCollector : BaseErrorListener, IAntlrErrorListener<int>
+    private static void Hook(Lexer lx, Parser p, List<string> errors)
     {
-        private readonly List<string> _errors;
-        public ErrorCollector(List<string> errors) => _errors = errors;
+        lx.RemoveErrorListeners();
+        p.RemoveErrorListeners();
+        var l = new Collector(errors);
+        lx.AddErrorListener(l);
+        p.AddErrorListener(l);
+    }
 
-        public override void SyntaxError(TextWriter output, IRecognizer recognizer,
-            IToken offendingSymbol, int line, int charPositionInLine,
-            string msg, RecognitionException e)
-            => _errors.Add($"line {line}:{charPositionInLine} {msg}");
+    private sealed class Collector : BaseErrorListener, IAntlrErrorListener<int>
+    {
+        private readonly List<string> _e;
+        public Collector(List<string> e) => _e = e;
 
-        public void SyntaxError(TextWriter output, IRecognizer recognizer,
-            int offendingSymbol, int line, int charPositionInLine,
-            string msg, RecognitionException e)
-            => _errors.Add($"line {line}:{charPositionInLine} {msg}");
+        public override void SyntaxError(TextWriter o, IRecognizer r, IToken t,
+            int line, int col, string msg, RecognitionException ex)
+            => _e.Add($"line {line}:{col} {msg}");
+
+        public void SyntaxError(TextWriter o, IRecognizer r, int t,
+            int line, int col, string msg, RecognitionException ex)
+            => _e.Add($"line {line}:{col} {msg}");
     }
 }
