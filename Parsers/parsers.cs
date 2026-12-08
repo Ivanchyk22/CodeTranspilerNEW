@@ -1,5 +1,6 @@
 using Antlr4.Runtime;
 using Antlr4.Runtime.Tree;
+using CodeTranspiler.AST;
 using System.Text;
 
 namespace CodeTranspiler;
@@ -14,7 +15,7 @@ public static class ParserRunner
         var input = new AntlrInputStream(code);
         IParseTree tree;
         Parser parser;
-        string?astText = null;
+
         switch (lang)
         {
             case Lang.Java:
@@ -36,12 +37,8 @@ public static class ParserRunner
                 var lx = new Transpiler.Grammars.Python.Python3Lexer(input);
                 var p = new Transpiler.Grammars.Python.Python3Parser(new CommonTokenStream(lx));
                 Hook(lx, p, errors);
-                tree = p.file_input(); parser = p;
-
-                var ast = new CodeTranspiler.AST.PythonAstBuilder().Build(tree);
-                astText = CodeTranspiler.AST.AstPrinter.Dump(ast);
-                break;
-        }
+                tree = p.file_input(); parser = p; break;
+            }
             default:
             {
                 var lx = new Transpiler.Grammars.Rust.RustLexer(input);
@@ -49,6 +46,17 @@ public static class ParserRunner
                 Hook(lx, p, errors);
                 tree = p.crate(); parser = p; break;
             }
+        }
+
+        // parse tree -> наше AST (для будь-якої мови)
+        string? astText = null;
+        var build = Builder(lang);
+        if (build != null)
+        {
+            var ast = build(tree);
+            astText = AstPrinter.Dump(ast);
+            // якщо підключений генератор:
+            // astText += "\n===== C# =====\n" + CodeTranspiler.Generators.CSharpGenerator.Generate(ast);
         }
 
         var sb = new StringBuilder(astText ?? tree.ToStringTree(parser));
@@ -59,6 +67,16 @@ public static class ParserRunner
         }
         return sb.ToString();
     }
+
+    // Вибір Builder-а за мовою
+    private static Func<IParseTree, Node>? Builder(Lang l) => l switch
+    {
+        Lang.Python => new PythonAstBuilder().Build,
+        Lang.Java   => new JavaAstBuilder().Build,
+        Lang.Cpp    => new CppAstBuilder().Build,
+        Lang.Rust   => new RustAstBuilder().Build,
+        _ => null
+    };
 
     private static void Hook(Lexer lx, Parser p, List<string> errors)
     {

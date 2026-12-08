@@ -7,6 +7,11 @@ public partial class Form1 : Form
     private readonly TextBox _output = new();
     private readonly Button _parseButton = new();
     private readonly Button _clearButton = new();
+    private readonly ComboBox _lang = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList,
+        Width = 120
+    };
     private readonly ToolStripStatusLabel _status = new();
 
     public Form1()
@@ -32,6 +37,10 @@ public partial class Form1 : Form
             WrapContents = false
         };
 
+        _lang.DataSource = Enum.GetValues<Lang>();
+        _lang.SelectedItem = Lang.Python;
+        toolbar.Controls.Add(_lang);
+
         _parseButton.Text = "Розібрати (Ctrl+Enter)";
         _parseButton.AutoSize = true;
         _parseButton.Click += OnParseClick;
@@ -52,7 +61,7 @@ public partial class Form1 : Form
         };
 
         split.Panel1.Controls.Add(WrapWithTitle("Вхідний код", _input));
-        split.Panel2.Controls.Add(WrapWithTitle("Результат (дерево та помилки)", _output));
+        split.Panel2.Controls.Add(WrapWithTitle("Результат (AST та помилки)", _output));
 
         Load += (_, _) => split.SplitterDistance = split.Width / 2;
 
@@ -111,13 +120,14 @@ public partial class Form1 : Form
     // ---------- Обробники подій ----------
     private void OnParseClick(object? sender, EventArgs e)
     {
-        string result = ParserRunner.Parse(_input.Text, Lang.Python);
+        var lang = (Lang)_lang.SelectedItem!;
+        string result = ParserRunner.Parse(_input.Text, lang);
 
         _output.Text = result.Replace("\r\n", "\n").Replace("\n", "\r\n");
 
         _status.Text = result.Contains("Errors:")
             ? "Є помилки: дивись розділ Errors"
-            : "Розібрано без помилок";
+            : $"Розібрано без помилок ({lang})";
     }
 
     private void OnClearClick(object? sender, EventArgs e)
