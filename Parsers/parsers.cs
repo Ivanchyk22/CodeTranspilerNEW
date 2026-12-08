@@ -53,10 +53,12 @@ public static class ParserRunner
         var build = Builder(lang);
         if (build != null)
         {
-            var ast = build(tree);
-            astText = AstPrinter.Dump(ast);
-            // якщо підключений генератор:
-            // astText += "\n===== C# =====\n" + CodeTranspiler.Generators.CSharpGenerator.Generate(ast);
+                var raw = build(tree);
+                var result = new CodeTranspiler.Semantics.Analyzer(lang).Analyze(raw);
+                astText = AstPrinter.Dump(result.Ast);
+                if (result.Diagnostics.Count > 0)
+                    astText += "\nWarnings:\n" + string.Join("\n", result.Diagnostics);
+                // + "\n===== C# =====\n" + CodeTranspiler.Generators.CSharpGenerator.Generate(result.Ast);
         }
 
         var sb = new StringBuilder(astText ?? tree.ToStringTree(parser));
