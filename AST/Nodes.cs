@@ -1,8 +1,40 @@
 #nullable disable
+using System.Text.Json.Serialization;
+
 namespace CodeTranspiler.AST;
 
-// Ty заповнює Analyzer (int, double, string, bool, void, unknown ...)
-public abstract record Node { public string Ty { get; init; } }
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(ProgramNode), "Program")]
+[JsonDerivedType(typeof(BlockNode), "Block")]
+[JsonDerivedType(typeof(FunctionNode), "Function")]
+[JsonDerivedType(typeof(FuncDeclNode), "FuncDecl")]
+[JsonDerivedType(typeof(VarDeclNode), "VarDecl")]
+[JsonDerivedType(typeof(AssignNode), "Assign")]
+[JsonDerivedType(typeof(ReturnNode), "Return")]
+[JsonDerivedType(typeof(IfNode), "If")]
+[JsonDerivedType(typeof(WhileNode), "While")]
+[JsonDerivedType(typeof(ForNode), "For")]
+[JsonDerivedType(typeof(ExprStmtNode), "ExprStmt")]
+[JsonDerivedType(typeof(BinaryNode), "Binary")]
+[JsonDerivedType(typeof(UnaryNode), "Unary")]
+[JsonDerivedType(typeof(CallNode), "Call")]
+[JsonDerivedType(typeof(AttrNode), "Attr")]
+[JsonDerivedType(typeof(NumberNode), "Number")]
+[JsonDerivedType(typeof(StringNode), "String")]
+[JsonDerivedType(typeof(NameNode), "Name")]
+[JsonDerivedType(typeof(BoolNode), "Bool")]
+[JsonDerivedType(typeof(NullNode), "Null")]
+[JsonDerivedType(typeof(PrintNode), "Print")]
+[JsonDerivedType(typeof(RangeNode), "Range")]
+[JsonDerivedType(typeof(CastNode), "Cast")]
+[JsonDerivedType(typeof(LengthNode), "Length")]
+[JsonDerivedType(typeof(RawNode), "Raw")]
+public abstract record Node
+{
+    public string Ty { get; init; }
+}
+
+// ---------- Основні вузли AST ----------
 
 public record ProgramNode(List<Node> Body) : Node;
 public record BlockNode(List<Node> Body) : Node;
@@ -24,13 +56,14 @@ public record NameNode(string Name) : Node;
 
 public record RawNode(string Text) : Node;
 
-// ---------- вузли "чистого" AST (їх створює Analyzer) ----------
-public record Param(string Name, string Type);                       // параметр функції (не Node)
+// ---------- Вузли чистого AST ----------
+
+public record Param(string Name, string Type);
 public record FuncDeclNode(string Name, List<Param> Params, string ReturnType, List<Node> Body) : Node;
-public record VarDeclNode(string Name, string Type, Node Value) : Node;   // перше присвоєння = оголошення
-public record BoolNode(bool Value) : Node;                           // True/False/true/false
-public record NullNode : Node;                                       // None/null/nullptr
-public record PrintNode(List<Node> Args) : Node;                     // print, println!, System.out.println
-public record RangeNode(Node Start, Node End) : Node;               // range(...), 0..10
-public record CastNode(string To, Node Value) : Node;               // явне приведення типу
-public record LengthNode(Node Target) : Node;                        // len(x)
+public record VarDeclNode(string Name, string Type, Node Value) : Node;
+public record BoolNode(bool Value) : Node;
+public record NullNode : Node;
+public record PrintNode(List<Node> Args) : Node;
+public record RangeNode(Node Start, Node End) : Node;
+public record CastNode(string To, Node Value) : Node;
+public record LengthNode(Node Target) : Node;
