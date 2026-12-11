@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CodeTranspiler — аналіз AST та трансляція Python, Java, C++ і Rust у C#.">
+  <title>CodeTranspiler — онлайн-транспайлер</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020; --panel: #121a2d; --panel2: #0e1628; --line: #26344d;
+      --text: #e7edf8; --muted: #9aa9c2; --accent: #79a9ff; --accent2: #4d83e6;
+      --green: #53d6a0; --red: #ff7777; --yellow: #f5c66a;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at top left, #17284a 0, var(--bg) 42rem); color: var(--text); min-height: 100vh; }
+    button, select, textarea { font: inherit; }
+    .shell { max-width: 1500px; margin: auto; padding: 24px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:22px; }
+    .brand { display:flex; align-items:center; gap:13px; }
+    .logo { width:44px; height:44px; border-radius:13px; display:grid; place-items:center; color:#081226; background:linear-gradient(145deg,#a9caff,#5791ff); font-weight:900; font-size:19px; box-shadow:0 8px 30px #477de544; }
+    h1 { margin:0; font-size:22px; letter-spacing:-.5px; }
+    .subtitle { color:var(--muted); font-size:13px; margin-top:3px; }
+    .server { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; }
+    .dot { width:8px; height:8px; border-radius:50%; background:var(--yellow); box-shadow:0 0 12px currentColor; }
+    .dot.ok { background:var(--green); } .dot.bad { background:var(--red); }
+    .toolbar { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding:15px; background:#121b2dcc; border:1px solid var(--line); border-radius:16px; margin-bottom:15px; }
+    .field { display:flex; flex-direction:column; gap:6px; min-width:135px; }
+    label,.field-label { color:var(--muted); font-size:12px; font-weight:650; }
+    select { height:39px; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:0 32px 0 11px; }
+    button { border:1px solid var(--line); color:var(--text); background:#1b2942; padding:10px 14px; border-radius:9px; cursor:pointer; transition:.15s ease; font-weight:650; font-size:13px; }
+    button:hover { border-color:#608bd4; background:#243958; transform:translateY(-1px); }
+    button.primary { background:var(--accent2); border-color:var(--accent2); color:white; }
+    button.primary:hover { background:#6396ef; }
+    button.ghost { background:transparent; }
+    button:disabled { opacity:.5; cursor:wait; transform:none; }
+    .spacer { flex:1; }
+    .workspace { display:grid; grid-template-columns:minmax(300px, .95fr) minmax(360px,1.05fr); gap:15px; align-items:stretch; }
+    .panel { min-width:0; background:#121b2de8; border:1px solid var(--line); border-radius:16px; overflow:hidden; box-shadow:0 15px 45px #0002; }
+    .panel-head { min-height:51px; display:flex; align-items:center; justify-content:space-between; padding:0 15px; border-bottom:1px solid var(--line); gap:10px; }
+    .panel-title { font-size:13px; font-weight:750; }
+    .panel-note { color:var(--muted); font-size:11px; }
+    #source { display:block; width:100%; min-height:560px; resize:vertical; border:0; outline:0; padding:17px; background:#0c1425; color:#d9e6ff; font:13px/1.65 "Cascadia Code",Consolas,monospace; tab-size:4; white-space:pre; }
+    .result-panel { display:flex; flex-direction:column; min-height:610px; }
+    .tabs { display:flex; gap:3px; overflow:auto; padding:9px 10px 0; background:#0f1728; border-bottom:1px solid var(--line); }
+    .tab { white-space:nowrap; padding:9px 12px; border:0; border-radius:8px 8px 0 0; background:transparent; color:var(--muted); }
+    .tab.active { background:var(--panel); color:var(--text); border:1px solid var(--line); border-bottom-color:var(--panel); }
+    .output { display:none; flex:1; min-height:550px; margin:0; padding:17px; overflow:auto; white-space:pre; color:#d9e6ff; background:#0c1425; font:12.5px/1.65 "Cascadia Code",Consolas,monospace; }
+    .output.active { display:block; }
+    .empty { color:#71829e; }
+    .diagnostics { white-space:normal; font:13px/1.55 Inter,system-ui,sans-serif; }
+    .diag-group { margin-bottom:16px; }
+    .diag-title { font-weight:750; margin-bottom:7px; }
+    .diag-item { padding:8px 10px; border-radius:8px; margin:5px 0; background:#1a2438; overflow-wrap:anywhere; }
+    .diag-item.error { border-left:3px solid var(--red); }
+    .diag-item.warning { border-left:3px solid var(--yellow); }
+    .diag-ok { color:var(--green); }
+    .statusbar { color:var(--muted); font-size:12px; display:flex; justify-content:space-between; gap:12px; padding:11px 15px; border-top:1px solid var(--line); }
+    details { margin-top:15px; border:1px solid var(--line); border-radius:13px; background:#111a2b; }
+    summary { cursor:pointer; padding:14px 16px; color:#cbd8ed; font-weight:700; font-size:13px; }
+    .api-docs { padding:0 16px 16px; color:var(--muted); font-size:13px; }
+    .api-docs code { color:#b9d2ff; background:#0a1221; padding:3px 5px; border-radius:5px; }
+    .endpoint { display:grid; grid-template-columns:70px 115px 1fr; gap:10px; padding:8px 0; border-top:1px solid #26344d88; }
+    .method { color:var(--green); font-weight:800; } .method.post { color:var(--yellow); }
+    .sample-tip { color:var(--muted); font-size:11px; margin-left:4px; }
+    @media (max-width:900px) { .workspace { grid-template-columns:1fr; } #source { min-height:350px; } .result-panel { min-height:540px; } .output { min-height:470px; } }
+    @media (max-width:560px) { .shell { padding:13px; } header { align-items:flex-start; } .server { font-size:11px; } .toolbar { align-items:stretch; } .field { flex:1; } .toolbar button { flex:1; } .spacer { display:none; } .endpoint { grid-template-columns:55px 100px 1fr; font-size:12px; } }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="logo">CT</div>
+      <div><h1>CodeTranspiler</h1><div class="subtitle">Аналіз коду · AST · семантика · генерація C#</div></div>
+    </div>
+    <div class="server"><span class="dot" id="healthDot"></span><span id="healthText">Перевірка API…</span></div>
+  </header>
+
+  <section class="toolbar" aria-label="Параметри трансляції">
+    <div class="field"><label for="sourceLang">Вхідна мова</label><select id="sourceLang"><option>Python</option><option>Java</option><option>Cpp</option><option>Rust</option></select></div>
+    <div class="field"><label for="targetLang">Цільова мова</label><select id="targetLang"><option>C#</option></select></div>
+    <div class="field"><label for="sampleSelect">Приклад</label><select id="sampleSelect"><option value="default">Стандартний приклад</option><option value="functions">Функції та умови</option><option value="loops">Цикли</option></select></div>
+    <button id="loadSample">Завантажити приклад</button>
+    <span class="spacer"></span>
+    <button id="parseBtn">Лише AST</button>
+    <button class="primary" id="translateBtn">Перекласти</button>
+    <button class="ghost" id="clearBtn">Очистити</button>
+  </section>
+
+  <main class="workspace">
+    <section class="panel">
+      <div class="panel-head"><span class="panel-title">Вхідний код</span><span class="panel-note">Ctrl + Enter — перекласти</span></div>
+      <textarea id="source" spellcheck="false" aria-label="Вхідний код"></textarea>
+      <div class="statusbar"><span id="sourceInfo">0 символів</span><button id="copyInput" class="ghost">Копіювати вхідний код</button></div>
+    </section>
+
+    <section class="panel result-panel">
+      <div class="panel-head"><span class="panel-title">Результат</span><span class="panel-note" id="resultInfo">Очікує запуску</span></div>
+      <nav class="tabs" aria-label="Вкладки результату">
+        <button class="tab active" data-tab="generated">C# код</button>
+        <button class="tab" data-tab="astJson">AST JSON</button>
+        <button class="tab" data-tab="astText">AST текст</button>
+        <button class="tab" data-tab="diagnostics">Діагностика <span id="diagCount"></span></button>
+      </nav>
+      <pre class="output active" id="generated"><span class="empty">Згенерований код з'явиться тут.</span></pre>
+      <pre class="output" id="astJson"><span class="empty">Структуроване AST з'явиться тут після аналізу.</span></pre>
+      <pre class="output" id="astText"><span class="empty">Текстове представлення AST з'явиться тут після трансляції.</span></pre>
+      <div class="output diagnostics" id="diagnostics"><span class="empty">Помилок і попереджень поки немає.</span></div>
+      <div class="statusbar"><span id="statusText">Готово</span><span><button id="copyOutput" class="ghost">Копіювати результат</button></span></div>
+    </section>
+  </main>
+
+  <details>
+    <summary>API документація та доступні функції</summary>
+    <div class="api-docs">
+      <p>Вебсторінка використовує API цього ж ASP.NET Core застосунку. Усі POST-запити приймають JSON.</p>
+      <div class="endpoint"><span class="method">GET</span><code>/health</code><span>Перевірка доступності сервера.</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/languages</code><span>Список вхідних мов: Java, Cpp, Python, Rust.</span></div>
+      <div class="endpoint"><span class="method">GET</span><code>/targets</code><span>Список цільових мов. У поточному генераторі — C#.</span></div>
+      <div class="endpoint"><span class="method post">POST</span><code>/parse</code><span>ANTLR-парсинг, побудова AST, семантичний аналіз, errors та warnings.</span></div>
+      <div class="endpoint"><span class="method post">POST</span><code>/translate</code><span>Генерація C#, текстове AST та діагностика.</span></div>
+      <p>Формат запиту:</p>
+      <pre><code>{ "lang": "Python", "code": "x = 1\n", "target": "C#" }</code></pre>
+      <p>У репозиторії реалізовані окремі AST builders для чотирьох мов, Analyzer для перевірки типів/імен та CSharpGenerator. Список підтримуваних конструкцій обмежений поточною реалізацією граматик і builders; це не повноцінні компілятори мов.</p>
+    </div>
+  </details>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const samples = {
+    Python: {
+      default: `def add(a, b):\n    return a + b\n\nx = add(1, 2) * 3\ny = x / 2\nif x > 5:\n    x += 1\nfor i in range(3):\n    print(i)\n`,
+      functions: `def calculate(a, b):\n    if a > 0:\n        while a > 1:\n            a = a - 1\n    return a + b\n\nprint(calculate(4, 2))\n`,
+      loops: `x = 5\nwhile x > 0:\n    print(x)\n    x -= 1\nfor i in range(3):\n    print(i)\n`
+    },
+    Java: {
+      default: `class Main {\n    static int add(int a, int b) { return a + b; }\n    public static void main(String[] args) {\n        int x = add(1, 2) * 3;\n        for (int i = 0; i < 3; i++) { x += i; }\n        if (x > 5) { x = 0; } else { x = 1; }\n        System.out.println(x);\n    }\n}`,
+      functions: `class Main {\n    static int calculate(int a, int b) {\n        if (a > 0) { while (a > 1) { a = a - 1; } }\n        return a + b;\n    }\n}`,
+      loops: `class Main {\n    static void main() {\n        int x = 5;\n        while (x > 0) { x--; }\n        for (int i = 0; i < 3; i++) { x += i; }\n    }\n}`
+    },
+    Cpp: {
+      default: `#include <iostream>\nint add(int a, int b) { return a + b; }\nint main() {\n    int x = add(1, 2) * 3;\n    while (x > 0) { x -= 1; }\n    std::cout << x << std::endl;\n    return 0;\n}`,
+      functions: `int calculate(int a, int b) {\n    if (a > 0) { while (a > 1) { a = a - 1; } }\n    return a + b;\n}`,
+      loops: `int main() {\n    int x = 5;\n    while (x > 0) { x--; }\n    for (int i = 0; i < 3; i++) { x += i; }\n    return 0;\n}`
+    },
+    Rust: {
+      default: `fn add(a: i32, b: i32) -> i32 { a + b }\nfn main() {\n    let mut x = add(1, 2) * 3;\n    if x > 5 { x += 1; } else { x = 0; }\n    for i in 0..3 { x += i; }\n}`,
+      functions: `fn calculate(mut a: i32, b: i32) -> i32 {\n    if a > 0 { while a > 1 { a = a - 1; } }\n    return a + b;\n}`,
+      loops: `fn main() {\n    let mut x = 5;\n    while x > 0 { x -= 1; }\n    for i in 0..3 { x += i; }\n}`
+    }
+  };
+
+  let currentResult = { code: '', ast: '', astJson: null };
+  const lang = () => $('sourceLang').value;
+  const target = () => $('targetLang').value;
+
+  async function api(path, body) {
+    const response = await fetch(path, body ? {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    } : {});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    return data;
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.output').forEach(p => p.classList.toggle('active', p.id === name));
+  }
+  document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+  function diagnostics(errors = [], warnings = []) {
+    const host = $('diagnostics'); host.replaceChildren();
+    if (!errors.length && !warnings.length) {
+      const ok = document.createElement('div'); ok.className = 'diag-ok'; ok.textContent = '✓ Помилок і попереджень не виявлено.'; host.append(ok);
+    }
+    const addGroup = (title, items, kind) => {
+      if (!items?.length) return;
+      const group = document.createElement('section'); group.className = 'diag-group';
+      const heading = document.createElement('div'); heading.className = 'diag-title'; heading.textContent = `${title} (${items.length})`; group.append(heading);
+      items.forEach(message => { const item = document.createElement('div'); item.className = `diag-item ${kind}`; item.textContent = message; group.append(item); });
+      host.append(group);
+    };
+    addGroup('Помилки', errors, 'error'); addGroup('Попередження', warnings, 'warning');
+    $('diagCount').textContent = errors.length + warnings.length ? `(${errors.length + warnings.length})` : '';
+  }
+
+  function setBusy(busy) {
+    $('parseBtn').disabled = busy; $('translateBtn').disabled = busy;
+    $('statusText').textContent = busy ? 'Обробка…' : 'Готово';
+  }
+
+  function renderAstJson(ast) {
+    $('astJson').textContent = ast ? JSON.stringify(ast, null, 2) : 'AST не побудовано.';
+    currentResult.astJson = ast;
+  }
+
+  async function parseOnly() {
+    setBusy(true);
+    try {
+      const result = await api('/parse', { lang: lang(), code: $('source').value });
+      renderAstJson(result.ast);
+      diagnostics(result.errors || [], result.warnings || []);
+      $('resultInfo').textContent = 'Аналіз завершено';
+      $('statusText').textContent = result.errors?.length ? `Помилок: ${result.errors.length}` : 'AST успішно побудовано';
+      switchTab('astJson');
+    } catch (error) {
+      diagnostics([error.message], []); $('statusText').textContent = 'Помилка запиту'; switchTab('diagnostics');
+    } finally { setBusy(false); }
+  }
+
+  async function translate() {
+    setBusy(true);
+    try {
+      // /translate повертає код і текстове AST; /parse — типізоване AST у JSON.
+      const [translated, parsed] = await Promise.all([
+        api('/translate', { lang: lang(), code: $('source').value, target: target() }),
+        api('/parse', { lang: lang(), code: $('source').value })
+      ]);
+      currentResult = { code: translated.code || '', ast: translated.ast || '', astJson: parsed.ast || null };
+      $('generated').textContent = currentResult.code || 'Код не згенеровано. Перевір діагностику.';
+      $('astText').textContent = currentResult.ast || 'Текстове AST не сформовано.';
+      renderAstJson(parsed.ast);
+      const errors = [...(parsed.errors || []), ...(translated.errors || [])];
+      diagnostics([...new Set(errors)], [...(parsed.warnings || []), ...(translated.warnings || [])]);
+      $('resultInfo').textContent = `${lang()} → ${target()}`;
+      $('statusText').textContent = errors.length ? `Завершено з помилками: ${errors.length}` : 'Трансляцію завершено';
+      switchTab(errors.length ? 'diagnostics' : 'generated');
+    } catch (error) {
+      diagnostics([error.message], []); $('statusText').textContent = 'Помилка запиту'; switchTab('diagnostics');
+    } finally { setBusy(false); }
+  }
+
+  $('parseBtn').addEventListener('click', parseOnly);
+  $('translateBtn').addEventListener('click', translate);
+  $('clearBtn').addEventListener('click', () => {
+    $('source').value = ''; $('generated').textContent = ''; $('astJson').textContent = ''; $('astText').textContent = '';
+    currentResult = { code: '', ast: '', astJson: null }; diagnostics(); $('resultInfo').textContent = 'Очікує запуску'; $('statusText').textContent = 'Поля очищено'; updateSourceInfo();
+  });
+  $('loadSample').addEventListener('click', () => {
+    $('source').value = samples[lang()][$('sampleSelect').value] || samples[lang()].default; updateSourceInfo(); $('statusText').textContent = 'Приклад завантажено';
+  });
+  $('sourceLang').addEventListener('change', () => { $('source').value = samples[lang()].default; updateSourceInfo(); });
+  $('copyOutput').addEventListener('click', async () => {
+    const active = document.querySelector('.output.active');
+    const text = active?.innerText || '';
+    if (!text) return; await navigator.clipboard.writeText(text); $('statusText').textContent = 'Результат скопійовано';
+  });
+  $('copyInput').addEventListener('click', async () => {
+    if (!$('source').value) return; await navigator.clipboard.writeText($('source').value); $('statusText').textContent = 'Вхідний код скопійовано';
+  });
+  function updateSourceInfo() { $('sourceInfo').textContent = `${$('source').value.length} символів`; }
+  $('source').addEventListener('input', updateSourceInfo);
+  document.addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); translate(); } });
+
+  async function initialize() {
+    try {
+      const [health, languages, targets] = await Promise.all([api('/health'), api('/languages'), api('/targets')]);
+      $('healthDot').className = 'dot ok'; $('healthText').textContent = 'API підключено';
+      $('sourceLang').replaceChildren(...languages.map(name => { const option = document.createElement('option'); option.value = name; option.textContent = name === 'Cpp' ? 'C++' : name; return option; }));
+      $('targetLang').replaceChildren(...targets.map(name => { const option = document.createElement('option'); option.value = name; option.textContent = name; return option; }));
+      $('sourceLang').value = 'Python'; $('source').value = samples.Python.default; updateSourceInfo();
+    } catch (error) {
+      $('healthDot').className = 'dot bad'; $('healthText').textContent = 'API недоступне';
+      $('statusText').textContent = error.message;
+    }
+  }
+  initialize();
+</script>
+</body>
+</html>
